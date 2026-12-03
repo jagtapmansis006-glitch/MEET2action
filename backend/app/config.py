@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-flash-latest"
+    gemini_fallback_model: str = ""
     resend_api_key: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

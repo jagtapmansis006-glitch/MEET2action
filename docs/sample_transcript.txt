@@ -1,0 +1,21 @@
+Weekly Product Sync - Project Phoenix
+
+Attendees: Priya, Rahul, Amit, Neha
+
+Priya: Thanks everyone. Quick agenda: launch readiness, the pricing page, and the vendor contract.
+
+Rahul: The login bug on the mobile app is still open. I will fix it by this Friday, it is blocking the beta testers.
+
+Priya: Good. Neha, can you prepare the pricing page copy? We need it before the design review on 15 December.
+
+Neha: Yes, I will send the first draft before 15 December.
+
+Amit: On the vendor contract, someone needs to follow up with legal. It should happen soon.
+
+Priya: Agreed, we will figure out who. Also, we should update the API documentation at some point next month.
+
+Rahul: I can set up the staging environment for the beta, I will do that tomorrow.
+
+Priya: One more thing, the analytics dashboard is nice to have, but there is no rush. Let us revisit it later.
+
+Priya: Okay, that is all. Thanks everyone.
