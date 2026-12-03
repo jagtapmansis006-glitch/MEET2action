@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import transcripts
+from app.api import tasks, transcripts
 from app.config import settings
 from app.dependencies import get_current_user
 
@@ -16,6 +16,7 @@ app.add_middleware(
 )
 
 app.include_router(transcripts.router)
+app.include_router(tasks.router)
 
 
 @app.get("/health")

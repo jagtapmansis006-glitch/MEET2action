@@ -1,23 +1,29 @@
 import { useState } from "react"
 import { apiFetch } from "../lib/api"
 
-const priorityStyle = {
-  high: "bg-red-600",
-  medium: "bg-yellow-600",
-  low: "bg-slate-600",
+const inputCls =
+  "w-full px-3 py-2 rounded bg-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+
+function errorText(body, status) {
+  const d = body?.detail
+  if (!d) return `Request failed (HTTP ${status})`
+  return typeof d === "string" ? d : JSON.stringify(d)
 }
 
-export default function Upload() {
+export default function Upload({ onSaved }) {
   const [file, setFile] = useState(null)
   const [title, setTitle] = useState("")
   const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [result, setResult] = useState(null)
+  const [tasks, setTasks] = useState([])
 
   async function handleExtract() {
     if (!file) return
     setError("")
     setResult(null)
+    setTasks([])
     setLoading(true)
 
     const form = new FormData()
@@ -27,14 +33,72 @@ export default function Upload() {
     const res = await apiFetch("/transcripts/extract", { method: "POST", body: form })
     setLoading(false)
 
-    if (res.ok) {
-      setResult(res.body)
-    } else {
-      setError(res.body?.detail || `Request failed (HTTP ${res.status})`)
+    if (!res.ok) {
+      setError(errorText(res.body, res.status))
+      return
     }
+
+    setResult(res.body)
+    setTasks(
+      res.body.extraction.tasks.map((t) => ({
+        title: t.title || "",
+        description: t.description || "",
+        owner: t.owner || "",
+        deadline: t.deadline || "",
+        priority: t.priority || "medium",
+        note: t.clarification_note || "",
+        flagged: t.needs_clarification,
+      }))
+    )
   }
 
-  const tasks = result?.extraction?.tasks || []
+  function updateTask(i, patch) {
+    setTasks((prev) => prev.map((t, idx) => (idx === i ? { ...t, ...patch } : t)))
+  }
+
+  function removeTask(i) {
+    setTasks((prev) => prev.filter((_, idx) => idx !== i))
+  }
+
+  async function handleConfirm() {
+    setError("")
+    setSaving(true)
+
+    const payload = {
+      title: result.title,
+      transcript_text: result.transcript_text,
+      summary: result.extraction.summary,
+      tasks: tasks.map((t) => ({
+        title: t.title.trim(),
+        description: t.description.trim() || null,
+        owner: t.owner.trim() || null,
+        deadline: t.deadline || null,
+        priority: t.priority,
+        needs_clarification: !t.owner.trim(),
+      })),
+    }
+
+    const res = await apiFetch("/meetings/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+    setSaving(false)
+
+    if (!res.ok) {
+      setError(errorText(res.body, res.status))
+      return
+    }
+
+    setResult(null)
+    setTasks([])
+    setFile(null)
+    setTitle("")
+    onSaved()
+  }
+
+  const unassigned = tasks.filter((t) => !t.owner.trim()).length
+  const canSave = tasks.length > 0 && tasks.every((t) => t.title.trim()) && !saving
 
   return (
     <div className="space-y-6">
@@ -46,7 +110,7 @@ export default function Upload() {
           placeholder="Meeting title (optional)"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="w-full px-3 py-2 rounded bg-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+          className={inputCls}
         />
 
         <input
@@ -63,46 +127,91 @@ export default function Upload() {
         >
           {loading ? "Analyzing with AI..." : "Extract tasks"}
         </button>
-
-        {error && <p className="text-red-400 text-sm whitespace-pre-wrap">{error}</p>}
       </div>
+
+      {error && <p className="text-red-400 text-sm whitespace-pre-wrap">{error}</p>}
 
       {result && (
         <div className="space-y-4">
           <div className="bg-slate-800 rounded-xl p-6">
             <h3 className="text-lg font-semibold mb-2">Summary</h3>
-            <p className="text-slate-300">{result.extraction.summary}</p>
+            <p className="text-slate-300 text-sm">{result.extraction.summary}</p>
           </div>
 
-          <h3 className="text-lg font-semibold">Action items ({tasks.length})</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold">Review action items ({tasks.length})</h3>
+            {unassigned > 0 && (
+              <span className="text-xs text-yellow-400">{unassigned} without an owner</span>
+            )}
+          </div>
 
           {tasks.map((t, i) => (
             <div
               key={i}
-              className={`rounded-xl p-5 space-y-2 bg-slate-800 border ${
-                t.needs_clarification ? "border-yellow-500" : "border-transparent"
+              className={`rounded-xl p-5 space-y-3 bg-slate-800 border ${
+                t.flagged ? "border-yellow-500" : "border-transparent"
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <p className="font-semibold">{t.title}</p>
-                <span className={`text-xs px-2 py-1 rounded ${priorityStyle[t.priority] || "bg-slate-600"}`}>
-                  {t.priority}
-                </span>
+              <div className="flex gap-3">
+                <input
+                  value={t.title}
+                  onChange={(e) => updateTask(i, { title: e.target.value })}
+                  placeholder="Task title"
+                  className={inputCls + " font-semibold"}
+                />
+                <button
+                  onClick={() => removeTask(i)}
+                  className="px-3 rounded bg-slate-700 hover:bg-red-600 text-sm"
+                  title="Remove this task"
+                >
+                  Remove
+                </button>
               </div>
-              {t.description && <p className="text-sm text-slate-400">{t.description}</p>}
-              <div className="flex gap-4 text-sm flex-wrap">
-                <span className={t.owner ? "text-green-400" : "text-yellow-400"}>
-                  Owner: {t.owner || "Unassigned"}
-                </span>
-                <span className={t.deadline ? "text-green-400" : "text-yellow-400"}>
-                  Deadline: {t.deadline || "None"}
-                </span>
+
+              <input
+                value={t.description}
+                onChange={(e) => updateTask(i, { description: e.target.value })}
+                placeholder="Description (optional)"
+                className={inputCls}
+              />
+
+              <div className="grid grid-cols-3 gap-3">
+                <input
+                  value={t.owner}
+                  onChange={(e) => updateTask(i, { owner: e.target.value })}
+                  placeholder="Owner (unassigned)"
+                  className={inputCls}
+                />
+                <input
+                  type="date"
+                  value={t.deadline}
+                  onChange={(e) => updateTask(i, { deadline: e.target.value })}
+                  className={inputCls}
+                />
+                <select
+                  value={t.priority}
+                  onChange={(e) => updateTask(i, { priority: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                </select>
               </div>
-              {t.needs_clarification && (
-                <p className="text-xs text-yellow-400">Needs clarification: {t.clarification_note}</p>
+
+              {t.flagged && t.note && (
+                <p className="text-xs text-yellow-400">AI note: {t.note}</p>
               )}
             </div>
           ))}
+
+          <button
+            onClick={handleConfirm}
+            disabled={!canSave}
+            className="px-6 py-3 rounded bg-green-600 hover:bg-green-500 disabled:opacity-50 font-semibold"
+          >
+            {saving ? "Saving..." : `Confirm and save ${tasks.length} task(s)`}
+          </button>
         </div>
       )}
     </div>

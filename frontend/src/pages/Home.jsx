@@ -1,7 +1,14 @@
+import { useState } from "react"
 import { supabase } from "../lib/supabaseClient"
 import Upload from "./Upload"
+import Dashboard from "./Dashboard"
 
 export default function Home({ session }) {
+  const [tab, setTab] = useState("upload")
+
+  const tabCls = (name) =>
+    `px-4 py-2 rounded ${tab === name ? "bg-indigo-600" : "bg-slate-800 hover:bg-slate-700"}`
+
   return (
     <div className="min-h-screen bg-slate-900 text-white p-8">
       <div className="max-w-3xl mx-auto space-y-6">
@@ -18,7 +25,16 @@ export default function Home({ session }) {
           </div>
         </div>
 
-        <Upload />
+        <div className="flex gap-2">
+          <button onClick={() => setTab("upload")} className={tabCls("upload")}>
+            New meeting
+          </button>
+          <button onClick={() => setTab("dashboard")} className={tabCls("dashboard")}>
+            Dashboard
+          </button>
+        </div>
+
+        {tab === "upload" ? <Upload onSaved={() => setTab("dashboard")} /> : <Dashboard />}
       </div>
     </div>
   )
