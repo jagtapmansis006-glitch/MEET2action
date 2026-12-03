@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-flash-latest"
     gemini_fallback_model: str = ""
     resend_api_key: str = ""
-
+    supabase_service_role_key: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

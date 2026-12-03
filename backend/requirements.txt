@@ -6,3 +6,5 @@ httpx
 python-multipart
 pypdf
 google-genai
+apscheduler
+
